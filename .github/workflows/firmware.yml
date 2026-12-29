@@ -1,0 +1,51 @@
+name: Compilar firmware
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "include/**"
+      - "platformio.ini"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache do PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Instalar PlatformIO
+        run: pip install --upgrade platformio esptool==4.8.1
+
+      - name: Compilar (ESP32)
+        run: pio run -e esp32dev
+
+      - name: Montar arquivos
+        run: |
+          mkdir -p out
+          B=.pio/build/esp32dev
+          cp $B/firmware.bin out/firmware-ota.bin
+          BOOT_APP0=$(find ~/.platformio/packages -name boot_app0.bin | head -n 1)
+          esptool.py --chip esp32 merge_bin -o out/firmware-completo-0x0.bin \
+            --flash_mode dio --flash_size 4MB \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $B/firmware.bin
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-estacao
+          path: out/
+          retention-days: 30
