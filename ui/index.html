@@ -725,6 +725,9 @@ async function loadConfig(){
   const val=v==null||v===''?(F.x.def??''):v;el.value=F.type==='s'?String(val):val;
  }
  if(CFG.crash_opt===undefined)$('c_crash').checked=true;
+ // O firmware informa dhcp=false com o IP 192.168.1.150 quando nunca houve IP fixo salvo.
+ // Se o IP real da estação for outro, ela está usando DHCP: marca a caixa para não salvar um IP errado.
+ try{const st=raw||await (await api('/api/status')).json();if(!CFG.dhcp&&st&&st.ip&&st.ip!==CFG.ip){$('c_dhcp').checked=true;$('c_ip').value=st.ip}}catch(e){}
  for(const [k] of SVC){const on=g(CFG,'weather_services.'+k+'.enabled');$('w_'+k+'_st').textContent=on?'ativado':''}
  wcal();dhcp();wires(CFG);$('iFw').textContent=CFG.fw_version||'--';$('iHost').textContent=CFG.hostname||'--';
 }
