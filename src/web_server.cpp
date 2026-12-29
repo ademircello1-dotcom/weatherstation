@@ -4,6 +4,8 @@
 #include "mqtt_manager.h"
 #include "weather_services.h"
 #include "weather_observation.h"
+#include "ui_page.h"     // painel personalizado (português)
+#include "ui_history.h"  // histórico em memória para o painel
 // Platform-specific HTTP server and OTA firmware update headers (ESP32 vs ESP8266)
 #if defined(ESP32)
 #include <WebServer.h>
@@ -3002,11 +3004,25 @@ String get_formatted_time() {
 }
 
 void setup_web_server() {
+    // Painel personalizado em "/" e a página original do firmware em "/classico"
     server.on("/", HTTP_GET, []() {
         server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
         server.sendHeader("Pragma", "no-cache");
         server.sendHeader("Expires", "0");
+        server.send_P(200, "text/html", ui_html);
+    });
+
+    server.on("/classico", HTTP_GET, []() {
+        server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+        server.sendHeader("Pragma", "no-cache");
+        server.sendHeader("Expires", "0");
         server.send_P(200, "text/html", index_html);
+    });
+
+    server.on("/api/history", HTTP_GET, []() {
+        String res = ui_history_json();
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json", res);
     });
 
     server.on("/api/status", HTTP_GET, []() {
@@ -3698,4 +3714,5 @@ void setup_web_server() {
 
 void handle_web_server() {
     server.handleClient();
+    ui_history_tick();
 }
